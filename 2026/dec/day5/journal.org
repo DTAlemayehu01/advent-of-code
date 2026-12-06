@@ -1,0 +1,232 @@
+#+title: Journal
+
+* Problem: https://adventofcode.com/2026/day/5
+** Environment
+Our microwave has pure function buttons that do the following
+- =[A]= appends a number 
+- =[*A]= multiplies by the number (in decimal)
+- =[/A]= divides by the number and applies a floor
+- =[A->B]= replaces all instances of =A= with =B=
+- =[oct]= returns octal representation
+- =[bksp]= pops a number
+** Problem
+First, how many _unique_ numbers can we reach on our microwave in 3 presses?
+Output: The sum of the unique numerical possibilities
+** Input
+=[0->9] [oct] [1->9] [*6] [7] [bksp] [5] [*9] [/2]=
+* Notes
+Choose 3 from 9
+#+begin_src sage :session test
+9^3
+#+end_src
+
+#+RESULTS:
+: 729
+
+Not bad we can quickly work through 729 results.
+
+Strings?
+#+begin_src python :results output
+print(int('99'))
+#+end_src
+
+#+RESULTS:
+: 99
+
+#+begin_src python :results output
+print(oct(99)[2:])
+#+end_src
+
+#+RESULTS:
+: 143
+
+#+begin_src python :session hi :results output
+print(state_append(22, 7))
+#+end_src
+
+#+RESULTS:
+: 227
+
+* Answer
+** Python
+*** Function Calls
+#+begin_src python :session hi :results output :async yes
+# [0->9]
+def state_replace(input, old, new):
+    input = str(input).replace(str(old), str(new))
+    return int(input)
+
+state_replace_0_9 = lambda input : state_replace(input, 0, 9)
+
+# [oct]
+def state_octal(input):  
+    return int(oct(input)[2:])
+
+# [1->9] 
+state_replace_1_9 = lambda input : state_replace(input, 1, 9)
+
+# [*6]
+def state_multiply(input, key):
+    return input*key
+
+state_multiply_6 = lambda input : state_multiply(input, 6)
+
+# [7]
+def state_append(input, key):
+    return input*10 + key
+
+state_append_7 = lambda input: state_append(input, 7)
+
+# [bksp]
+def state_bksp(input):
+    return int(input/10)
+
+# [5]
+state_append_5 = lambda input: state_append(input, 7)
+
+# [*9]
+state_multiply_9 = lambda input: state_multiply(input, 9)
+
+# [/2]
+def state_divide(input, key):
+    return int(input/key)
+
+state_divide_2 = lambda input: state_divide(input, 2)
+#+end_src
+
+#+RESULTS:
+
+*** Tests
+
+#+begin_src python :session hi :results value
+# state_replace_0_9,
+# state_octal,
+# state_replace_1_9,
+# state_multiply_6,
+# state_append_7,
+# state_bksp,
+# state_append_5,
+# state_multiply_9,
+# state_divide_2
+state_divide_2(state_divide_2(state_append(0, 9)))
+#+end_src
+
+#+RESULTS:
+: 2
+*** Test on upstream
+#+begin_src python :session hi :results output
+buttons = [
+    lambda input: state_append(input, 9),
+    lambda input: state_multiply(input, 9),
+    lambda input: state_divide(input, 2),
+    lambda input: state_replace(input, 1, 9),
+    lambda input: state_octal(input),
+    lambda input: state_bksp(input)
+]
+
+# Too lazy to remember itertools
+answers = { 0 }
+for b1 in buttons:
+    for b2 in buttons:
+        for b3 in buttons:
+            answers.add(b3(b2(b1(0))))
+            
+print(sum(answers))
+#+end_src
+
+#+RESULTS:
+: 4268
+
+*** Solver
+#+begin_src python :session hi :results output :async yes
+buttons = [
+    lambda x: x,
+    state_replace_0_9,
+    state_octal,
+    state_replace_1_9,
+    state_multiply_6,
+    state_append_7,
+    state_bksp,
+    state_append_5,
+    state_multiply_9,
+    state_divide_2
+]
+
+buttons = [
+    lambda x: x,
+    lambda input: state_replace(input, 0, 9),
+    lambda input: state_octal(input),
+    lambda input: state_replace(input, 1, 9),
+    lambda input: state_multiply(input, 6),
+    lambda input: state_append(input, 7),
+    lambda input: state_bksp(input),
+    lambda input: state_append(input, 5),
+    lambda input: state_multiply(input, 9),
+    lambda input: state_divide(input, 2)
+]
+
+# Too lazy to remember itertools
+answers = { 0 }
+for b1 in buttons:
+    for b2 in buttons:
+        for b3 in buttons:
+            answers.add(b3(b2(b1(0))))
+            
+print(sum(answers))
+#+end_src
+
+#+RESULTS:
+: 28566
+
+*** Part 2 Solver
+Same idea but we need to remember the unique numbers so we don't retrace redundant steps
+#+begin_src python :session hi :results output :async yes
+buttons = [
+    lambda input: state_replace(input, 0, 9),
+    lambda input: state_octal(input),
+    lambda input: state_replace(input, 1, 9),
+    lambda input: state_multiply(input, 6),
+    lambda input: state_append(input, 7),
+    lambda input: state_bksp(input),
+    lambda input: state_append(input, 5),
+    lambda input: state_multiply(input, 9),
+    lambda input: state_divide(input, 2)
+]
+
+# Too lazy to remember itertools
+answers = { 0 }
+visited = {}
+
+# DFS RECUSION MY GOAT BABY
+def button_walk(input, buttons, depth=0, action_string=''):
+    print(input)
+    if input in visited:
+        return
+    for button in buttons:
+        visited.add(input)
+        value = button(input)
+        if value < 10000:
+            answers.add(value)
+            button_walk(value, buttons)
+            
+# BFS MY GOAT
+def button_walk(input, buttons):
+    visited = { input }
+    queue = [input]
+    while queue:
+        input = queue.pop(0)
+        for button in buttons:
+            value = button(input)
+            if value not in visited and value < 10000:
+                queue.append(value)
+                visited.add(value)
+    return visited
+    
+print(sum(button_walk(0, buttons)))
+# print(sum(answers))
+#+end_src
+
+#+RESULTS:
+: 40567454
+
+EXCUSE ME SIR THERE MUST BE SOMEONE YOU CONFUSED ME FOR
